@@ -3,9 +3,14 @@
 A small REST service that answers one question well: **which devices does my
 network actually know about?**
 
-It returns statically reserved hosts and dynamic DHCP leases as one JSON
-document, by reading the DHCP server's own state files. No network scanning, no
-ARP sweeps, no second database to keep in sync.
+It returns one JSON document built from three sources:
+
+* **static** — reservations in the DHCP server configuration
+* **dhcp** — dynamic leases the server handed out
+* **neighbour** — entries in the kernel's ARP table that DHCP knows nothing
+  about, i.e. devices whose address is configured on the device itself
+
+No active scanning, no second database to keep in sync.
 
 ```bash
 curl -s localhost:8000/get_all_network_clients | jq
@@ -60,6 +65,7 @@ and it has not expired yet — the device may well be unplugged.
 | `GET` | `/get_all_network_clients` | Every known client |
 | `GET` | `/get_all_network_clients?allocation=static` | Only reservations |
 | `GET` | `/get_all_network_clients?allocation=dhcp` | Only dynamic leases |
+| `GET` | `/get_all_network_clients?allocation=neighbour` | Only ARP entries unknown to DHCP |
 | `GET` | `/health` | Liveness probe |
 | `GET` | `/docs` | Interactive API documentation |
 | `GET` | `/openapi.json` | Machine-readable schema |
@@ -71,13 +77,21 @@ and it has not expired yet — the device may well be unplugged.
 | `mac` | Hardware address, lower case, colon separated |
 | `ip` | IPv4 address — from the reservation, or from the lease if the reservation has none |
 | `hostname` | Name the client announced, or the name given in the reservation |
-| `allocation` | `static` for a configured reservation, `dhcp` for a dynamic lease |
+| `allocation` | `static` for a configured reservation, `dhcp` for a dynamic lease, `neighbour` for an ARP entry unknown to DHCP |
+| `interface` | Interface a neighbour was seen on; `null` for the other types |
 | `active_lease` | Whether this client currently holds a lease |
 | `lease_expires` | End of the lease; `null` for reservations and for infinite leases |
 
-A reserved host that is currently online appears **once**, as `static`, with
-`active_lease: true`. The reservation is the more interesting fact, and
-duplicate entries make consumers awkward.
+Each MAC address appears **once**. Precedence is static, then dhcp, then
+neighbour — the more specific fact wins, and a device that holds a lease is not
+repeated as a neighbour.
+
+### Why the neighbour source exists
+
+Plenty of networks have no DHCP reservations at all: servers, printers and
+switches get their address configured on the device itself. The DHCP server
+never hears from them, so a lease-only inventory silently omits exactly the
+hosts you care most about. The ARP table is where they leave a trace.
 
 ## Quick start
 
@@ -109,6 +123,21 @@ services:
 docker compose up -d
 ```
 
+### Two details that are not cosmetic
+
+**`network_mode: host` is required for the neighbour source.** `/proc/net/arp`
+is per network namespace. Bind-mounting it into a bridged container does *not*
+give you the host's table — you get the container's own two or three
+neighbours. This is easy to miss because the endpoint still answers, just with
+almost nothing in it.
+
+**With host networking, pin the listener.** A default bind would put the port
+on every interface, which on a router means the uplinks too. Set `BIND_HOST` to
+an internal address and verify with `ss -lntp`.
+
+If you do not need the neighbour source, drop `network_mode: host`, set
+`INCLUDE_NEIGHBOURS=0`, and publish the port normally.
+
 ### Running it elsewhere
 
 If the service cannot run on the DHCP host, copy the state to wherever it does.
@@ -132,6 +161,10 @@ Everything is environment driven; nothing is compiled in.
 | `DHCP_LEASE_FILES` | `/data/dnsmasq.leases:/var/lib/misc/dnsmasq.leases` | Colon-separated candidates; the first readable one wins |
 | `DHCP_CONFIG_PATHS` | `/data/dnsmasq.conf:/data/dnsmasq.d:/etc/dnsmasq.conf:/etc/dnsmasq.d` | Files or directories with reservations; directories are searched recursively |
 | `SITE_NAME` | `dhcp-server` | Echoed in the payload so a consumer can tell several installations apart |
+| `ARP_TABLE_PATH` | `/proc/net/arp` | Kernel neighbour table; needs host networking, see below |
+| `INCLUDE_NEIGHBOURS` | `1` | Set to `0` to report DHCP state only |
+| `BIND_HOST` | `0.0.0.0` | Address to listen on — set this when using host networking |
+| `BIND_PORT` | `8000` | Listening port |
 
 ## Supported backends
 
@@ -176,6 +209,17 @@ host printer {
 }
 ```
 
+Comments are stripped before parsing. Debian ships dhcpd.conf with a
+commented-out `host fantasia` example, and a parser that ignores `#` reports it
+as a real device — with `fantasia.example.com` in the IP field. A
+`fixed-address` that does not parse as an address is reported as `null` rather
+than passed through.
+
+### ARP table
+
+`/proc/net/arp`, restricted to complete entries; incomplete lookups and the
+null MAC are skipped.
+
 ### Adding another backend
 
 Backends are plain functions. Add a module under `app/sources/` exposing
@@ -201,6 +245,9 @@ behind a reverse proxy that terminates TLS and authenticates callers.
 * **No live reachability.** See the note about leases versus heartbeats above.
   If you need to know what is actually powered on, combine this with an ARP or
   ping check — but keep the two concepts separate in your data.
+* **The ARP table is a cache, not an inventory.** It holds only what the host
+  has spoken to recently, and entries age out. A quiet device with a fixed
+  address can be missing even though it is powered on and reachable.
 * **No history.** Every request reflects the current state of the files. For
   change tracking, poll the endpoint and diff.
 

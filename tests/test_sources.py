@@ -57,3 +57,32 @@ def test_unknown_backend_rejected():
         assert "nope" in str(exc)
     else:
         raise AssertionError("expected ValueError")
+
+
+def test_arp_skips_incomplete_entries():
+    from app.sources.arp import collect as arp_collect
+
+    rows = arp_collect(str(FIX / "arp"))
+    macs = [r["mac"] for r in rows]
+
+    # the incomplete entry (flags 0x0, null MAC) must not be reported
+    assert "00:00:00:00:00:00" not in macs
+    assert len(rows) == 2
+    assert rows[0] == {"mac": "aa:bb:cc:dd:ee:20", "ip": "10.42.0.5", "device": "eno4"}
+
+
+def test_arp_missing_file_is_not_fatal():
+    from app.sources.arp import collect as arp_collect
+
+    assert arp_collect("/nonexistent") == []
+
+
+def test_isc_ignores_commented_examples():
+    """Debian ships a commented-out `host fantasia` block; it is not a device."""
+    clients = collect("isc", [], [str(FIX / "dhcpd-commented.conf")])
+    assert clients == []
+
+    # and it must not sneak in when leases are present either
+    clients = collect("isc", [str(FIX / "dhcpd.leases")], [str(FIX / "dhcpd-commented.conf")])
+    assert [c for c in clients if c["allocation"] == "static"] == []
+    assert "08:00:07:26:c0:a5" not in {c["mac"] for c in clients}

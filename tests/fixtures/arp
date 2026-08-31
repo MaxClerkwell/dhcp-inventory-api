@@ -1,0 +1,4 @@
+IP address       HW type     Flags       HW address            Mask     Device
+10.42.0.5        0x1         0x2         aa:bb:cc:dd:ee:20     *        eno4
+10.42.0.6        0x1         0x0         00:00:00:00:00:00     *        eno4
+192.168.10.51    0x1         0x2         aa:bb:cc:dd:ee:01     *        eno4

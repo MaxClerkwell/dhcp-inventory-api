@@ -35,6 +35,13 @@ class Settings:
         )
     )
 
+    #: Kernel neighbour table. Devices with a hand-configured address never
+    #: reach the DHCP server, so this is the only place they show up.
+    arp_table: str = os.getenv("ARP_TABLE_PATH", "/proc/net/arp")
+
+    #: Whether to report neighbours that DHCP knows nothing about.
+    include_neighbours: bool = os.getenv("INCLUDE_NEIGHBOURS", "1") not in ("0", "false", "no")
+
     #: Name reported in the payload, so a consumer can tell hosts apart.
     site: str = os.getenv("SITE_NAME", "dhcp-server")
 

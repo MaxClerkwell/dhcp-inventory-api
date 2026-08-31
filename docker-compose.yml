@@ -1,22 +1,31 @@
 services:
-  network-clients:
+  dhcp-inventory:
     build: .
     image: dhcp-inventory-api:latest
     container_name: dhcp-inventory-api
     restart: unless-stopped
-    ports:
-      - "8000:8000"
+
+    # The ARP table is per network namespace: a bind mount of /proc/net/arp
+    # shows the *container's* neighbours, not the host's. Sharing the host
+    # namespace is the only way to see the real table, so the listener is
+    # pinned to one address instead of every interface the machine has.
+    # Drop both lines if you do not need the neighbour source.
+    network_mode: host
     environment:
+      BIND_HOST: 127.0.0.1
+      BIND_PORT: "8000"
       SITE_NAME: office-lan
       DHCP_BACKEND: dnsmasq
-      DHCP_LEASE_FILES: /data/dnsmasq.leases
-      DHCP_CONFIG_PATHS: /data/dnsmasq.conf:/data/dnsmasq.d
+      DHCP_LEASE_FILES: /var/lib/misc/dnsmasq.leases
+      DHCP_CONFIG_PATHS: /etc/dnsmasq.conf:/etc/dnsmasq.d
+      ARP_TABLE_PATH: /proc/net/arp
+      INCLUDE_NEIGHBOURS: "1"
+
     volumes:
-      # Read-only view of the DHCP server's state. Adjust the left-hand side
-      # to wherever the files live on the host running this container.
-      - /var/lib/misc/dnsmasq.leases:/data/dnsmasq.leases:ro
-      - /etc/dnsmasq.conf:/data/dnsmasq.conf:ro
-      - /etc/dnsmasq.d:/data/dnsmasq.d:ro
+      - /var/lib/misc/dnsmasq.leases:/var/lib/misc/dnsmasq.leases:ro
+      - /etc/dnsmasq.conf:/etc/dnsmasq.conf:ro
+      - /etc/dnsmasq.d:/etc/dnsmasq.d:ro
+
     read_only: true
     cap_drop:
       - ALL

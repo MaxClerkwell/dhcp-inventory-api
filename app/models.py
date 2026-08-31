@@ -11,8 +11,15 @@ class NetworkClient(BaseModel):
     mac: str = Field(description="Hardware address, lower case, colon separated")
     ip: str | None = Field(default=None, description="IPv4 address")
     hostname: str | None = Field(default=None)
-    allocation: Literal["static", "dhcp"] = Field(
-        description="static = reserved in the server config, dhcp = dynamic lease"
+    allocation: Literal["static", "dhcp", "neighbour"] = Field(
+        description=(
+            "static = reserved in the server config, dhcp = dynamic lease, "
+            "neighbour = seen in the ARP table but unknown to DHCP, i.e. an "
+            "address configured on the device itself"
+        )
+    )
+    interface: str | None = Field(
+        default=None, description="Interface the neighbour was seen on"
     )
     lease_expires: datetime | None = Field(
         default=None, description="End of the lease; null for static reservations"

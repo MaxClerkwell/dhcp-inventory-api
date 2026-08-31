@@ -21,4 +21,8 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
     CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# BIND_HOST matters when the container shares the host network namespace,
+# which it must do to read the real ARP table: bind to one address instead
+# of every interface the router has.
+ENV BIND_HOST=0.0.0.0 BIND_PORT=8000
+CMD ["sh", "-c", "exec uvicorn app.main:app --host \"$BIND_HOST\" --port \"$BIND_PORT\""]

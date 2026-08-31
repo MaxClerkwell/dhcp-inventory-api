@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Query
 
 from .config import settings
 from .models import ClientList, NetworkClient
-from .sources import collect
+from .sources import arp, collect
 
 app = FastAPI(
     title="Network client inventory",
@@ -28,8 +28,8 @@ def health() -> dict[str, str]:
 def get_all_network_clients(
     allocation: str | None = Query(
         default=None,
-        pattern="^(static|dhcp)$",
-        description="Optional filter: return only static reservations or only leases",
+        pattern="^(static|dhcp|neighbour)$",
+        description="Optional filter by allocation type",
     ),
 ) -> ClientList:
     try:
@@ -40,6 +40,24 @@ def get_all_network_clients(
         raise HTTPException(
             status_code=503, detail=f"cannot read DHCP state: {exc}"
         ) from exc
+
+    if settings.include_neighbours:
+        known = {c["mac"] for c in raw}
+        for n in arp.collect(settings.arp_table):
+            if n["mac"] in known:
+                continue
+            known.add(n["mac"])
+            raw.append(
+                {
+                    "mac": n["mac"],
+                    "ip": n["ip"],
+                    "hostname": None,
+                    "allocation": "neighbour",
+                    "lease_expires": None,
+                    "active_lease": False,
+                    "interface": n["device"],
+                }
+            )
 
     if allocation:
         raw = [c for c in raw if c["allocation"] == allocation]
