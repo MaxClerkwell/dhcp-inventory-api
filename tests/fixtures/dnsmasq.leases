@@ -1,0 +1,4 @@
+1788200000 aa:bb:cc:dd:ee:01 192.168.10.51 workshop-pi 01:aa:bb:cc:dd:ee:01
+1788200000 aa:bb:cc:dd:ee:02 192.168.10.52 * 01:aa:bb:cc:dd:ee:02
+1788200000 aa:bb:cc:dd:ee:10 192.168.10.10 printer 01:aa:bb:cc:dd:ee:10
+0 aa:bb:cc:dd:ee:03 192.168.10.53 forever 01:aa:bb:cc:dd:ee:03

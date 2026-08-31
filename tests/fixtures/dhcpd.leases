@@ -1,0 +1,13 @@
+lease 192.168.10.51 {
+  starts 4 2026/08/31 10:00:00;
+  ends 4 2026/08/31 22:00:00;
+  binding state active;
+  hardware ethernet aa:bb:cc:dd:ee:01;
+  client-hostname "workshop-pi";
+}
+lease 192.168.10.60 {
+  starts 4 2026/08/30 10:00:00;
+  ends 4 2026/08/30 22:00:00;
+  binding state free;
+  hardware ethernet aa:bb:cc:dd:ee:99;
+}

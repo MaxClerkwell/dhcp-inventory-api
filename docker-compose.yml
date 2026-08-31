@@ -1,0 +1,24 @@
+services:
+  network-clients:
+    build: .
+    image: dhcp-inventory-api:latest
+    container_name: dhcp-inventory-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      SITE_NAME: office-lan
+      DHCP_BACKEND: dnsmasq
+      DHCP_LEASE_FILES: /data/dnsmasq.leases
+      DHCP_CONFIG_PATHS: /data/dnsmasq.conf:/data/dnsmasq.d
+    volumes:
+      # Read-only view of the DHCP server's state. Adjust the left-hand side
+      # to wherever the files live on the host running this container.
+      - /var/lib/misc/dnsmasq.leases:/data/dnsmasq.leases:ro
+      - /etc/dnsmasq.conf:/data/dnsmasq.conf:ro
+      - /etc/dnsmasq.d:/data/dnsmasq.d:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
