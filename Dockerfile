@@ -18,8 +18,11 @@ USER inventory
 
 EXPOSE 8000
 
+# Probe the address the service actually listens on: with host networking
+# BIND_HOST is not 127.0.0.1, and a hardcoded loopback check reports a
+# perfectly healthy container as unhealthy.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
-    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"
+    CMD python -c "import os,sys,urllib.request; h=os.environ.get('BIND_HOST','127.0.0.1'); h='127.0.0.1' if h=='0.0.0.0' else h; p=os.environ.get('BIND_PORT','8000'); sys.exit(0 if urllib.request.urlopen(f'http://{h}:{p}/health',timeout=2).status==200 else 1)"
 
 # BIND_HOST matters when the container shares the host network namespace,
 # which it must do to read the real ARP table: bind to one address instead
