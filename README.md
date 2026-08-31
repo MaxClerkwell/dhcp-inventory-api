@@ -238,6 +238,21 @@ There is deliberately **no authentication**. The service is meant for an
 internal segment; if that assumption does not hold for your deployment, put it
 behind a reverse proxy that terminates TLS and authenticates callers.
 
+### Mount directories, not files
+
+DHCP servers rewrite their lease database through a temporary file and a
+rename. A bind mount of the file itself therefore pins the *old* inode: the
+container keeps reading a snapshot frozen at the moment it started, and the
+endpoint answers happily with stale data. Compare inode numbers if a client you
+know exists never shows up:
+
+```bash
+stat -c %i /var/lib/dhcp/dhcpd.leases
+docker exec <container> stat -c %i /var/lib/dhcp/dhcpd.leases
+```
+
+Mounting the containing directory read-only avoids this entirely.
+
 ## Limitations
 
 * **IPv4 only.** dnsmasq stores IPv6 leases in the same file with a different

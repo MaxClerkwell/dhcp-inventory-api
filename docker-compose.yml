@@ -22,7 +22,11 @@ services:
       INCLUDE_NEIGHBOURS: "1"
 
     volumes:
-      - /var/lib/misc/dnsmasq.leases:/var/lib/misc/dnsmasq.leases:ro
+    # Mount the DIRECTORIES, not the individual files. ISC dhcpd rewrites
+    # dhcpd.leases through a temporary file and a rename, so a bind mount of
+    # the file itself pins the old inode and the container quietly serves a
+    # frozen snapshot from the moment it started. dnsmasq behaves the same way.
+      - /var/lib/misc:/var/lib/misc:ro
       - /etc/dnsmasq.conf:/etc/dnsmasq.conf:ro
       - /etc/dnsmasq.d:/etc/dnsmasq.d:ro
 
